@@ -99,6 +99,13 @@ class Yeshua_External_Forms {
             return;
         }
 
+        // 1.8.1: o YESHUA exige nome (422 "O campo nome é obrigatório") e muito formulário de
+        // site deixa o nome opcional. Sem isto o lead com telefone era PERDIDO (Bylux: 10 de 32
+        // envios numa semana). Entra com um nome provisório e o telefone/e-mail de verdade.
+        if (trim((string) $nome) === '') {
+            $nome = 'Sem nome (formulário do site)';
+        }
+
         // Campos extras (todos os outros campos que não foram mapeados)
         $mapped_fields = array_filter([
             $mapping['field_nome'] ?? '',

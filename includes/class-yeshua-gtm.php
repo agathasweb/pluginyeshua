@@ -269,7 +269,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         yeshuaPrepararFormularios();
     }
 
+    // Envios já convertidos nesta página, pelo eventID: o mesmo envio nunca vira duas conversões.
+    var yeshuaJaConvertidos = {};
+
     function yeshuaFireFormConversion(formEl) {
+        var eventIdAtual = yeshuaEventId(formEl);
+        if (yeshuaJaConvertidos[eventIdAtual]) return;
+        yeshuaJaConvertidos[eventIdAtual] = true;
+
         var formId = formEl.id || '';
         var formClass = formEl.className || '';
         var label = 'external_form';
@@ -344,21 +351,25 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <?php endif; ?>
     }
 
-    // Listener nativo de submit
-    document.addEventListener('submit', function(e) {
-        var form = e.target;
-        if (form && form.matches && form.matches(selectorStr)) {
-            yeshuaFireFormConversion(form);
-        }
-    }, true);
+    // Depois de converter, o formulário ganha um eventID NOVO: um segundo envio legítimo na
+    // mesma página é outro lead, com outro id (o servidor já recebeu o anterior no POST).
+    function yeshuaRenovarEventId(formEl) {
+        var campo = formEl.querySelector('input[name="yeshua_event_id"]');
+        if (campo) campo.value = 'lead_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+    }
 
-    // Elementor Pro - evento custom após sucesso
-    document.addEventListener('submit_success', function(e) {
-        var form = e.target || (e.detail && e.detail.formElement);
-        if (form && form.matches && form.matches(selectorStr)) {
+    // 1.8.1: a conversão sai SÓ no sucesso do envio. Até a 1.8.0 havia um listener do `submit`
+    // nativo: ele disparava o Lead (Pixel) e o generate_lead (GTM/Google Ads) a CADA tentativa,
+    // inclusive as recusadas pelo servidor e os cliques repetidos — na Bylux, ~70 Leads no Pixel
+    // por semana para 22 leads reais. E o `submit_success` do Elementor é evento do jQuery
+    // (`$form.trigger`), que um addEventListener nativo não escuta: precisa do jQuery.
+    if (typeof jQuery !== 'undefined') {
+        jQuery(document).on('submit_success', selectorStr, function(e) {
+            var form = e.currentTarget || e.target;
             yeshuaFireFormConversion(form);
-        }
-    });
+            yeshuaRenovarEventId(form);
+        });
+    }
 
     // jQuery events para Contact Form 7 e WPForms
     if (typeof jQuery !== 'undefined') {
@@ -367,6 +378,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             var form = e.target;
             if (form && jQuery(form).is(selectorStr)) {
                 yeshuaFireFormConversion(form);
+                yeshuaRenovarEventId(form);
             }
         });
 
@@ -374,6 +386,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         jQuery(document).on('wpformsAjaxSubmitSuccess', function(e, response, form) {
             if (form && jQuery(form).is(selectorStr)) {
                 yeshuaFireFormConversion(form[0] || form);
+                yeshuaRenovarEventId(form[0] || form);
             }
         });
     }
